@@ -1,35 +1,25 @@
-# Lab 02 - Quản lý bán hàng phụ kiện máy tính
+# Lab 03 - Giao tiếp microservices và React
 
-Hai ứng dụng Spring Boot độc lập, xây dựng database và REST API CRUD theo Lab 02. Giao tiếp giữa các service thuộc phạm vi Lab 03.
+Tiếp tục đề tài quản lý bán hàng phụ kiện máy tính từ Lab 02, trong chính thư mục `D:\lab02-microservices-main`. Không cần tạo lại project hoặc đổi tên database. Bản này có DTO cho cả 8 resource, Validation, xử lý lỗi thống nhất, RestClient giữa hai service, React Client và React Admin.
 
-| Service | Cổng | Database | Bảng |
-|---|---:|---|---|
-| Product Service | 8081 | MySQL `lab02_product_db` | categories, brands, products, product_images |
-| Order Service | 8082 | SQL Server `lab02_order_db` | orders, order_items, carts, cart_items |
+| Thành phần | Cổng mặc định | Dữ liệu |
+|---|---:|---|
+| Product Service | 8081 | MySQL `lab02_product_db` |
+| Order Service | 8082 | SQL Server `lab02_order_db` |
+| React + Vite | 5173 | Gọi hai service qua Axios |
 
-Mã nguồn: `backend/<service>/src/main/java/com/example/.../{entity,repository,service,controller}`. Mỗi service sở hữu database riêng; `productId` trong Order Service chỉ là mã tham chiếu, không có khóa ngoại hoặc truy vấn trực tiếp sang MySQL.
+## 1. Chuẩn bị cấu hình
 
-## 1. Chuẩn bị
-
-- JDK **21 trở lên**. Kiểm tra `java -version` và `javac -version`. Bản này đã build bằng JDK 26, biên dịch đích Java 21.
-- Internet ở lần build đầu để Maven Wrapper tự tải Maven và dependency. Không cần cài `mvn` riêng.
-- MySQL/XAMPP và Microsoft SQL Server + SSMS. Có thể dùng SQL Server Express.
-- Postman để kiểm thử; Node.js chỉ cần nếu muốn mở giao diện HTML đi kèm.
-
-Mở PowerShell tại thư mục project:
+Cần JDK 21 trở lên, Node.js 22.12 trở lên (đã kiểm thử Node 24), MySQL/XAMPP và SQL Server. Maven Wrapper đã có trong project.
 
 ```powershell
 cd D:\lab02-microservices-main
 powershell -ExecutionPolicy Bypass -File .\scripts\Setup.ps1
 ```
 
-Script chỉ tạo `.env` từ `.env.example` nếu chưa có, giữ nguyên file đã tồn tại. `.env` được Spring Boot đọc khi chạy từ thư mục của từng service, không cần thêm thư viện dotenv. Không đưa mật khẩu thật vào Git.
+Script giữ nguyên `.env` đã có, tạo từ `.env.example` nếu chưa có. Sửa thông tin đăng nhập trong `.env` của hai service; không dùng mật khẩu mẫu. Cấu hình `.env` là định dạng Java properties: nếu mật khẩu có dấu gạch chéo ngược, cần viết `\\` để biểu diễn một dấu `\`.
 
-## 2. MySQL cho Product Service
-
-1. Mở XAMPP Control Panel, nhấn **Start** ở MySQL; kiểm tra port (thường 3306).
-2. Có thể chạy `database/create-mysql.sql` bằng phpMyAdmin/Workbench. URL mặc định cũng cho phép tự tạo database nếu tài khoản có quyền.
-3. Sửa `backend/product-service/.env`:
+`backend/product-service/.env`:
 
 ```dotenv
 MYSQL_USER=root
@@ -38,160 +28,147 @@ MYSQL_URL=jdbc:mysql://localhost:3306/lab02_product_db?createDatabaseIfNotExist=
 SEED_DATA=true
 ```
 
-XAMPP mặc định thường để mật khẩu root trống. Nếu đã đặt mật khẩu, điền đúng giá trị. `SEED_DATA=true` tạo danh mục, thương hiệu và 10 sản phẩm mẫu khi database đang trống. Đặt `false` nếu muốn tự tạo toàn bộ qua Postman.
-
-## 3. SQL Server cho Order Service
-
-1. Đăng nhập SSMS vào đúng instance, ví dụ `localhost` hoặc `.\SQLEXPRESS`.
-2. Mở và thực thi **`database/create-sqlserver.sql`** để tạo `lab02_order_db`. SQL Server cần database này tồn tại trước khi chạy service.
-3. Dùng SQL Server Configuration Manager → SQL Server Network Configuration → Protocols for instance đang dùng → bật **TCP/IP**. Trong Properties → IP Addresses → IPAll, đặt một TCP Port cố định (ví dụ 1433) và bỏ TCP Dynamic Ports nếu đang dùng. Khởi động lại đúng service SQL Server sau khi lưu. Nếu máy có nhiều instance, mỗi instance phải dùng một port khác nhau.
-4. JDBC cấu hình mặc định dùng **SQL Server Authentication**. Nếu chưa có tài khoản phù hợp, cấu hình Mixed Mode trong Server Properties → Security, tạo/cho phép một SQL login và cấp quyền trên database lab (có thể dùng `db_owner` cho môi trường học tập). Không đổi mật khẩu tài khoản khác nếu không biết cách quản lý tài khoản đó.
-5. Sửa `backend/order-service/.env` bằng thông tin thật:
+`backend/order-service/.env`:
 
 ```dotenv
 SQLSERVER_USER=sa
 SQLSERVER_PASSWORD=mat_khau_SQL_Server_cua_ban
 SQLSERVER_URL=jdbc:sqlserver://localhost:1433;databaseName=lab02_order_db;encrypt=true;trustServerCertificate=true
+PRODUCT_SERVICE_URL=http://localhost:8081
 ```
 
-Thay `sa` bằng SQL login của bạn nếu cần. Nếu instance dùng port khác, thay `1433`. Với named instance và SQL Server Browser đã bật, có thể dùng `jdbc:sqlserver://localhost;instanceName=SQLEXPRESS;databaseName=lab02_order_db;encrypt=true;trustServerCertificate=true`. Khuyến nghị dùng port cố định để dễ kiểm tra.
+`frontend/.env`:
 
-Việc SSMS đăng nhập thành công bằng Windows Authentication chưa chứng minh JDBC có thể kết nối TCP bằng SQL login. Khi kiểm tra môi trường hiện tại, SQL Server đã chạy nhưng chưa có listener TCP 1433; MySQL 3306 cũng chưa chạy.
+```dotenv
+VITE_PRODUCT_API_URL=http://localhost:8081/api
+VITE_ORDER_API_URL=http://localhost:8082/api
+```
 
-## 4. Build và kiểm thử
+Start MySQL trong XAMPP. Tạo database bằng `database/create-mysql.sql` nếu cần. Trong SSMS, chạy `database/create-sqlserver.sql` trên đúng SQL Server instance. JDBC cần TCP/IP hoạt động, đúng cổng và SQL login có quyền trên database. Đăng nhập SSMS bằng Windows Authentication chưa chứng minh SQL login dùng được cho Java. Xem [hướng dẫn database chi tiết](docs/LAB02.md#3-sql-server-cho-order-service).
 
-Từ thư mục gốc:
+Giá trị `PRODUCT_SERVICE_URL` là địa chỉ gốc, không thêm `/api`. Các địa chỉ `VITE_...` có `/api` ở cuối. Đổi `.env` frontend cần khởi động lại Vite. CORS mặc định cho localhost và 127.0.0.1 ở cổng 5173/4173, có thể đổi bằng `CORS_ALLOWED_ORIGINS` trong `.env` của từng backend.
+
+## 2. Build và kiểm thử backend
 
 ```powershell
 .\mvnw.cmd clean verify
 ```
 
-Chờ **BUILD SUCCESS**. Lệnh chạy 7 bài kiểm thử với database H2 tạm thời chỉ trong test, rồi tạo:
+Chờ **BUILD SUCCESS**. Lệnh chạy 14 test gồm nhiều yêu cầu kiểm tra DTO, CRUD 8 resource, Validation, CORS, RestClient, giá do server quyết định và rollback khi lỗi. Test dùng H2 riêng và HTTP server giả cho dependency; không yêu cầu MySQL/SQL Server và không sửa dữ liệu thật. Hai JAR được tạo trong `backend/<service>/target/`.
 
-- `backend/product-service/target/product-service-0.0.1-SNAPSHOT.jar`
-- `backend/order-service/target/order-service-0.0.1-SNAPSHOT.jar`
+## 3. Khởi động cả ba thành phần
 
-Test không cần khởi động MySQL/SQL Server và không sửa dữ liệu đang dùng. Khi chạy ứng dụng thật, H2 không được dùng; cần làm xong bước 2 và 3. Kết quả test nằm trong `target/surefire-reports/` của từng service.
+Mở ba cửa sổ PowerShell tại `D:\lab02-microservices-main`. Giữ các cửa sổ mở trong khi sử dụng.
 
-## 5. Chạy hai service
-
-Mở **hai cửa sổ PowerShell** tại thư mục gốc, giữ chúng mở trong khi sử dụng.
-
-Cửa sổ 1:
+Terminal 1 - Product Service:
 
 ```powershell
-cd D:\lab02-microservices-main
 powershell -ExecutionPolicy Bypass -File .\scripts\Run-Service.ps1 -Service product
 ```
 
-Cửa sổ 2:
+Terminal 2 - Order Service:
 
 ```powershell
-cd D:\lab02-microservices-main
 powershell -ExecutionPolicy Bypass -File .\scripts\Run-Service.ps1 -Service order
 ```
 
-Hoặc chạy bằng Maven trong từng thư mục service:
+Có thể chạy từng backend bằng `mvnw.cmd spring-boot:run` trong đúng thư mục service. Chờ log `Started ProductServiceApplication` và `Started OrderServiceApplication`.
+
+Terminal 3 - React:
 
 ```powershell
-cd D:\lab02-microservices-main\backend\product-service
-.\mvnw.cmd spring-boot:run
+cd frontend
+npm ci
+npm run dev
 ```
+
+Hoặc tại thư mục gốc dùng `powershell -ExecutionPolicy Bypass -File .\scripts\Run-Frontend.ps1`.
+
+Mở **http://localhost:5173**. Dừng bằng Ctrl+C ở từng terminal. Sau khi sửa Java, build lại trước khi dùng script chạy JAR. Nếu báo cổng đang được dùng, dừng ứng dụng Lab 02 cũ trên cổng đó.
+
+## 4. Thử quy trình đặt hàng
+
+1. Mở trang chủ hoặc `/products`, tìm/lọc sản phẩm theo tên, danh mục và thương hiệu.
+2. Xem `/products/:id`, chọn số lượng và thêm giỏ.
+3. Mở `/cart`, chỉnh số lượng, nhập tên/điện thoại/địa chỉ và xác nhận đặt hàng.
+4. React chỉ gửi thông tin khách, `productId` và `quantity`. Order Service gọi Product Service lấy tên/giá, tính từng dòng và tổng, lưu Order + OrderItem trong một transaction.
+5. Xem kết quả tại `/orders/:id`, giỏ được xóa sau khi tạo đơn thành công. Nếu thất bại, giỏ và biểu mẫu được giữ để thử lại.
+6. Vào `/admin/orders` để xem và sửa trạng thái. `/orders` hiển thị các mã đơn đã đặt từ trình duyệt hiện tại.
+
+Giỏ Client lưu mã và số lượng trong localStorage. CRUD `/api/carts` vẫn có trong Admin cho dữ liệu giỏ lưu tại server. Lab 03 chưa làm đăng nhập/phân quyền, thanh toán, giữ/trừ tồn kho hoặc đồng bộ nhiều thiết bị. Trạng thái đơn được kiểm tra theo tập giá trị; quy tắc chuyển trạng thái nghiệp vụ đầy đủ sẽ bổ sung sau.
+
+## 5. Admin
+
+`/admin` là dashboard. Các trang sau đều có danh sách, xem chi tiết, biểu mẫu thêm/sửa/xóa, tìm trong danh sách và thông báo lỗi từ backend:
+
+- `/admin/categories`, `/admin/brands`, `/admin/products`, `/admin/product-images`
+- `/admin/orders`, `/admin/order-items`, `/admin/carts`, `/admin/cart-items`
+
+Ảnh sản phẩm dùng URL, không có chức năng upload file trong lab này. Đơn/giỏ dùng danh sách sản phẩm và số lượng; tên, giá được lấy từ Product Service ở mọi đường ghi dữ liệu. Xóa cha sẽ xóa dữ liệu chi tiết thuộc cha; xóa danh mục/thương hiệu có sản phẩm sẽ bị chặn.
+
+Khi sửa đơn/giỏ, gửi `items` sẽ thay thế danh sách chi tiết; bỏ `items` sẽ giữ danh sách hiện có. Với sản phẩm, bỏ `images` giữ ảnh cũ, gửi `images: []` sẽ xóa hết ảnh. Không chuyển một chi tiết/ảnh sang bản ghi cha khác qua PUT: xóa rồi tạo mới nếu cần.
+
+## 6. Postman và API
+
+Import **`postman/Lab03.postman_collection.json`**, chọn Run collection theo thứ tự. Có **59 request**, tự lưu ID, kiểm tra giá hiện tại/tổng tiền/rollback và dọn các bản ghi thử do collection tạo. Chạy trên database lab; dừng giữa chừng có thể để lại dữ liệu thử. `Lab02.postman_collection.json` chỉ là tài liệu lịch sử vì hợp đồng tạo đơn đã thay đổi.
+
+Kiểm tra giao tiếp:
 
 ```powershell
-cd D:\lab02-microservices-main\backend\order-service
-.\mvnw.cmd spring-boot:run
+Invoke-RestMethod http://localhost:8082/api/orders/product/1
 ```
 
-Chờ log **Started ProductServiceApplication** và **Started OrderServiceApplication**. Hibernate tự tạo 4 bảng trong mỗi database nhờ `ddl-auto=update` (dành cho môi trường học tập).
-
-Kiểm tra trên trình duyệt hoặc PowerShell:
-
-```powershell
-Invoke-RestMethod http://localhost:8081/api/products
-Invoke-RestMethod http://localhost:8082/api/orders
-```
-
-Kết quả là JSON; Order Service mới chạy có thể trả `[]`. Truy cập `/` của service có thể trả 404 vì các API nằm dưới `/api`. Dừng ứng dụng bằng **Ctrl+C** tại từng cửa sổ. Sau khi sửa Java, chạy lại `clean verify` trước khi dùng script chạy JAR.
-
-## 6. Postman và giao diện
-
-Trong Postman chọn **Import**, mở `postman/Lab02.postman_collection.json`. Các biến `productBase` và `orderBase` đã đặt sẵn cho localhost. Chọn **Run collection**, chạy toàn bộ theo thứ tự. Collection tạo dữ liệu thử có hậu tố thời gian, lưu ID tự động, thử GET/PUT/DELETE, kiểm tra lỗi và dọn các bản ghi do nó tạo. Chỉ chạy trên database lab; nếu dừng giữa chừng, một số bản ghi thử sẽ còn lại.
-
-Nếu muốn thử bằng giao diện, mở cửa sổ thứ ba:
-
-```powershell
-cd D:\lab02-microservices-main
-node .\scripts\serve-frontend.mjs
-```
-
-Mở **http://localhost:5500** → **Quản trị dữ liệu** để CRUD cả 8 bảng, hoặc **Danh sách sản phẩm** để xem/tìm sản phẩm. Giao diện quản trị dùng JSON mẫu: sửa `categoryId`, `brandId`, `productId`, `orderId`, `cartId` theo ID thật. Nên tạo danh mục → thương hiệu → sản phẩm → ảnh và giỏ/đơn hàng → chi tiết.
-
-## 7. Quy ước API
-
-Mỗi resource hỗ trợ `GET /api/<resource>`, `GET /api/<resource>/{id}`, `POST /api/<resource>`, `PUT /api/<resource>/{id}`, `DELETE /api/<resource>/{id}`.
-
-| Resource | Port | Bộ lọc GET danh sách |
-|---|---:|---|
-| categories, brands | 8081 | không |
-| products | 8081 | name, categoryId, brandId (kết hợp) |
-| product-images | 8081 | productId |
-| carts | 8082 | customerId |
-| cart-items | 8082 | cartId |
-| orders | 8082 | status |
-| order-items | 8082 | orderId |
-
-Trả `201` khi tạo; `200` khi xem/sửa/xóa; `400` khi dữ liệu không hợp lệ; `404` khi không tìm thấy; `409` khi vi phạm ràng buộc database. DELETE trả JSON thông báo và ID.
-
-Ví dụ tạo đơn hàng:
+Ví dụ POST `http://localhost:8082/api/orders`:
 
 ```json
 {
-  "customerName": "Nguyễn Văn A",
+  "customerName": "Khách hàng mẫu",
   "customerPhone": "0900000000",
   "shippingAddress": "TP. Hồ Chí Minh",
-  "status": "PENDING",
-  "items": [{"productId": 1, "productName": "Chuột không dây", "quantity": 2, "unitPrice": 150000}]
+  "items": [{"productId": 1, "quantity": 2}]
 }
 ```
 
-Tiền dùng `BigDecimal`, tối đa 2 chữ số thập phân. Server luôn tính `totalAmount` từ chi tiết; `totalAmount` và `createdAt` chỉ đọc. Trạng thái đơn: `PENDING`, `CONFIRMED`, `SHIPPING`, `COMPLETED`, `CANCELLED`. Lab 02 nhận tên/giá sản phẩm do người gọi cung cấp; kiểm tra tồn kho, lấy giá từ Product Service, xác thực và thanh toán sẽ triển khai sau.
+Thay productId bằng ID thật. Không cần gửi tên sản phẩm, đơn giá, tổng tiền hoặc trạng thái: backend lấy giá qua RestClient, tính tổng và đặt trạng thái ban đầu `PENDING`. Các trường này do client chèn thêm không được dùng khi tạo đơn.
 
-PUT thay thế dữ liệu, danh sách `items`/`images` mặc định là rỗng nếu không gửi; gửi toàn bộ danh sách muốn giữ. Không chuyển ảnh/chi tiết sang cha khác qua PUT; hãy xóa rồi tạo mới. Xóa sản phẩm/giỏ/đơn sẽ xóa chi tiết thuộc nó; danh mục/thương hiệu đang có sản phẩm sẽ bị chặn xóa.
+Tám resource vẫn hỗ trợ `GET /api/<resource>`, `GET /api/<resource>/{id}`, `POST`, `PUT /{id}` và `DELETE /{id}`. Tất cả request/response đi qua DTO, không trả đồ thị Entity. Request item lồng chỉ có `productId`, `quantity`; item CRUD riêng có thêm `orderId` hoặc `cartId`.
 
-## 8. Phân tích đề tài và GitHub
+Lỗi thống nhất có `timestamp`, `status`, `message`, `path`, `errors`. HTTP: 201 tạo; 200 xem/sửa/xóa; 400 dữ liệu sai; 404 không tìm thấy; 409 ràng buộc DB; 503 không kết nối/timeout Product Service; 502 dependency trả lỗi/dữ liệu bất thường. Backend không chuyển tiếp nội dung lỗi nội bộ của dependency.
 
-`docs/PHAN_TICH.md` chứa phần phân tích A/B/C: chức năng Admin/Client, quy trình nghiệp vụ và 6 microservice dự kiến. Thiết kế 8 bảng nằm trong `docs/DATABASE.md`. Theo yêu cầu của bạn, bản bàn giao không kèm file Word.
+Để thử 503: giữ Order chạy, dừng Product rồi chạy collection **`Lab03-service-down.postman_collection.json`**; sau đó khởi động lại Product. Đơn lỗi không được lưu dở.
 
-Kiểm tra Git ở thư mục gốc, nếu chưa có:
+Có thể chạy lại collection không cần Postman bằng Node:
 
 ```powershell
-git init -b main
+node .\scripts\Test-Api.mjs
+```
+
+Mặc định gọi cổng 8081/8082. Có thể đặt biến môi trường `PRODUCT_API_URL`/`ORDER_API_URL` (địa chỉ gốc, không `/api`) khi kiểm tra ở cổng khác.
+
+## 7. Dữ liệu mẫu và cấu trúc
+
+`SEED_DATA=true` tạo 5 danh mục, 5 thương hiệu, 10 sản phẩm và 10 ảnh SVG khi database Product trống. Không ghi đè dữ liệu đã có. Đơn hàng được tạo qua nghiệp vụ đặt hàng. Nếu database Lab 02 đã có dữ liệu, tiếp tục dùng hoặc thêm dữ liệu bằng Admin; không cần xóa database.
+
+```text
+backend/product-service/  Entity, Repository, Service, Controller, DTO, CORS, seed
+backend/order-service/    Entity, Repository, Service, Controller, DTO, ProductClient
+frontend/src/
+  components/  layouts/  pages/admin/  pages/client/  routes/  services/  store/
+postman/                  Collections Lab 02 và Lab 03
+docs/LAB03.md             Đối chiếu yêu cầu A-E, hợp đồng và kiểm thử
+```
+
+Frontend build: `cd frontend`, `npm run build`; bản tĩnh ở `frontend/dist/`. `npm run preview` mở bản build ở cổng 4173. Bản deploy tĩnh cần cấu hình SPA fallback về index.html cho các route React.
+
+## 8. GitHub
+
+Repository đang dùng: https://github.com/Phanhieuit/PhanNgocHieu-microservices.git. `.env`, `target/`, `node_modules/` và `dist/` bị bỏ qua; `.env.example` và package-lock được lưu. Sau khi kiểm tra thay đổi, cập nhật GitHub bằng:
+
+```powershell
 git status
 git add .
-git commit -m "Hoan thanh Lab 02: database va CRUD hai microservices"
+git commit -m "Hoan thanh Lab 03: DTO RestClient va React"
+git push
 ```
 
-Nếu Git yêu cầu danh tính, cấu hình `git config --local user.name "Ho ten"` và `git config --local user.email "Email GitHub"`. Tạo repository GitHub của bạn, rồi thực hiện:
-
-```powershell
-git remote add origin https://github.com/USERNAME/hotenkhongdau-microservices.git
-git push -u origin main
-```
-
-Thay URL bằng repository thật. Kiểm tra `.env` và `target/` không có trong các file đã track. Project chưa được tự đăng lên GitHub.
-
-## 9. Lỗi thường gặp
-
-| Thông báo | Cách xử lý |
-|---|---|
-| `java`/`javac` không được nhận diện | Cài JDK 21+, sửa PATH/JAVA_HOME và mở lại terminal. |
-| Maven không tải được dependency | Kiểm tra Internet/proxy; chạy lại wrapper khi có mạng. |
-| MySQL `Connection refused` | Start MySQL trong XAMPP, kiểm tra port trong MYSQL_URL. |
-| MySQL `Access denied` | Sửa MYSQL_USER/MYSQL_PASSWORD trong đúng `.env`. |
-| SQL Server kết nối TCP thất bại | Bật TCP/IP cho đúng instance, đặt đúng port, restart SQL Server. |
-| SQL Server `Login failed` | Kiểm tra SQL login, mật khẩu, Mixed Mode và quyền database. |
-| `Cannot open database lab02_order_db` | Chạy script SQL trên đúng instance và cấp quyền login. |
-| `Port 8081/8082 already in use` | Dừng bản Lab 01 hoặc ứng dụng cũ chiếm cổng rồi chạy lại. |
-| Giao diện `Failed to fetch` | Kiểm tra hai backend đã Started, URL/port và log backend. |
-| POST/PUT trả 400 | Đọc `error`/`details`, kiểm tra JSON, trường bắt buộc, giá và số lượng. |
+Nếu thay đổi đã được commit cục bộ thì chỉ cần `git push`. Không tạo file Word theo yêu cầu của bạn. Xem [đối chiếu Lab 03](docs/LAB03.md) và [thiết kế database](docs/DATABASE.md).

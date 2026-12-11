@@ -1,5 +1,7 @@
 # Phân tích đề tài Lab 02
 
+Cập nhật Lab 03: Product và Order đã giao tiếp qua RestClient để lấy tên/giá và tạo đơn hàng, kèm React Client/Admin. Các quy trình Inventory/Payment/Customer bên dưới vẫn là kế hoạch; xem [LAB03.md](LAB03.md) để đối chiếu phần đã thực hiện.
+
 Đề tài: **Quản lý bán hàng phụ kiện máy tính**. Lab 02 triển khai database và RESTful API CRUD cho Product Service và Order Service. Các service và quy trình phối hợp còn lại là thiết kế cho những lab sau.
 
 ## A. Chức năng hệ thống

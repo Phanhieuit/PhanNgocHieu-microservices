@@ -6,6 +6,7 @@ import com.example.orderservice.exception.ResourceNotFoundException;
 import com.example.orderservice.repository.OrderItemRepository;
 import com.example.orderservice.repository.OrderRepository;
 import org.springframework.stereotype.Service;
+import com.example.orderservice.client.ProductClient;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -13,11 +14,13 @@ import java.util.Objects;
 
 @Service
 public class OrderItemService {
+    private final ProductClient productClient;
 
     private final OrderItemRepository orderItemRepository;
     private final OrderRepository orderRepository;
 
-    public OrderItemService(OrderItemRepository orderItemRepository, OrderRepository orderRepository) {
+    public OrderItemService(OrderItemRepository orderItemRepository, OrderRepository orderRepository,ProductClient productClient) {
+        this.productClient=productClient;
         this.orderItemRepository = orderItemRepository;
         this.orderRepository = orderRepository;
     }
@@ -37,6 +40,8 @@ public class OrderItemService {
     @Transactional
     public OrderItem create(OrderItem item) {
         Order order = resolveOrder(item);
+        var product=productClient.getById(item.getProductId());
+        item.setProductName(product.name()); item.setUnitPrice(product.price());
         item.setId(null);
         item.setOrder(order);
         OrderItem saved = orderItemRepository.save(item);
@@ -54,9 +59,10 @@ public class OrderItemService {
         Order currentOrder = existing.getOrder();
 
         existing.setProductId(payload.getProductId());
-        existing.setProductName(payload.getProductName());
+        var product=productClient.getById(payload.getProductId());
+        existing.setProductName(product.name());
         existing.setQuantity(payload.getQuantity());
-        existing.setUnitPrice(payload.getUnitPrice());
+        existing.setUnitPrice(product.price());
 
         Long requestedOrderId = extractOrderId(payload);
         if (requestedOrderId != null && (currentOrder == null || !Objects.equals(currentOrder.getId(), requestedOrderId))) {

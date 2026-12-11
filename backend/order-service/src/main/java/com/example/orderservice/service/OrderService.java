@@ -1,100 +1,51 @@
 package com.example.orderservice.service;
 
+
+import com.example.orderservice.client.ProductClient;
+import com.example.orderservice.dto.*;
 import com.example.orderservice.entity.Order;
 import com.example.orderservice.entity.OrderItem;
 import com.example.orderservice.exception.ResourceNotFoundException;
 import com.example.orderservice.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Locale;
-
+import java.util.*;
 @Service
 public class OrderService {
-
     private final OrderRepository orderRepository;
-
-    public OrderService(OrderRepository orderRepository) {
-        this.orderRepository = orderRepository;
+    private final ProductClient productClient;
+    public OrderService(OrderRepository orderRepository,ProductClient productClient) { this.orderRepository=orderRepository; this.productClient=productClient; }
+    public List<Order> getAll(String status) { return status==null || status.isBlank()?orderRepository.findAll():orderRepository.findByStatusIgnoreCase(status.trim()); }
+    public Order getById(Long id) { return orderRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với id = "+id)); }
+    public ProductResponse getProduct(Long id) { return productClient.getById(id); }
+    @Transactional public OrderResponse createOrder(OrderRequest request) {
+        Order order=new Order(); order.setCustomerName(request.customerName().trim());
+        order.setCustomerPhone(request.customerPhone()); order.setShippingAddress(request.shippingAddress()); order.setStatus("PENDING");
+        var lines=resolveItems(order,request.items()); order.getItems().addAll(lines); recalculateTotal(order);
+        return OrderMapper.response(orderRepository.saveAndFlush(order));
     }
-
-    public List<Order> getAll(String status) {
-        if (status != null && !status.isBlank()) {
-            return orderRepository.findByStatusIgnoreCase(status.trim());
+    @Transactional public OrderResponse updateOrder(Long id,OrderUpdateRequest request) {
+        Order order=getById(id);
+        // Resolve all remote data before replacing the managed collection. A failure rolls back the whole order.
+        var lines=request.items()==null?null:resolveItems(order,request.items());
+        order.setCustomerName(request.customerName().trim()); order.setCustomerPhone(request.customerPhone());
+        order.setShippingAddress(request.shippingAddress()); order.setStatus(request.status());
+        if(lines!=null) { order.getItems().clear(); order.getItems().addAll(lines); }
+        recalculateTotal(order); return OrderMapper.response(orderRepository.saveAndFlush(order));
+    }
+    private List<OrderItem> resolveItems(Order order,List<OrderItemRequest> items) {
+        Map<Long,ProductResponse> products=new HashMap<>(); List<OrderItem> result=new ArrayList<>();
+        for(var item:items) {
+            var product=products.computeIfAbsent(item.productId(),productClient::getById);
+            result.add(new OrderItem(order,product.id(),product.name(),item.quantity(),product.price()));
         }
-        return orderRepository.findAll();
+        return result;
     }
-
-    public Order getById(Long id) {
-        return orderRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với id = " + id));
-    }
-
-    @Transactional
-    public Order create(Order order) {
-        order.setId(null);
-        order.setCustomerName(order.getCustomerName().trim());
-        if (order.getStatus() == null || order.getStatus().isBlank()) {
-            order.setStatus("PENDING");
-        } else {
-            order.setStatus(order.getStatus().trim().toUpperCase(Locale.ROOT));
-        }
-
-        if (order.getItems() != null && !order.getItems().isEmpty()) {
-            for (OrderItem item : order.getItems()) {
-                item.setId(null);
-                item.setOrder(order);
-            }
-            recalculateTotal(order);
-        }
-        recalculateTotal(order);
-
-        return orderRepository.save(order);
-    }
-
-    @Transactional
-    public Order update(Long id, Order payload) {
-        Order existing = getById(id);
-        existing.setCustomerName(payload.getCustomerName().trim());
-        existing.setCustomerPhone(payload.getCustomerPhone());
-        existing.setShippingAddress(payload.getShippingAddress());
-
-        if (payload.getStatus() != null && !payload.getStatus().isBlank()) {
-            existing.setStatus(payload.getStatus().trim().toUpperCase(Locale.ROOT));
-        }
-
-        if (payload.getItems() != null) {
-            existing.getItems().clear();
-            for (OrderItem item : payload.getItems()) {
-                item.setId(null);
-                item.setOrder(existing);
-                existing.getItems().add(item);
-            }
-            recalculateTotal(existing);
-        }
-        recalculateTotal(existing);
-
-        return orderRepository.save(existing);
-    }
-
-    @Transactional
-    public void delete(Long id) {
-        Order existing = getById(id);
-        orderRepository.delete(existing);
-    }
-
+    @Transactional public void delete(Long id) { orderRepository.delete(getById(id)); }
     public static void recalculateTotal(Order order) {
-        BigDecimal total = BigDecimal.ZERO;
-        if (order.getItems() != null) {
-            for (OrderItem item : order.getItems()) {
-                if (item.getUnitPrice() != null && item.getQuantity() != null) {
-                    BigDecimal lineTotal = item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
-                    total = total.add(lineTotal);
-                }
-            }
-        }
+        BigDecimal total=order.getItems().stream().map(i -> i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity()))).reduce(BigDecimal.ZERO,BigDecimal::add);
+        if(total.compareTo(new BigDecimal("9999999999999.99"))>0) throw new IllegalArgumentException("Tổng tiền vượt giới hạn cho phép");
         order.setTotalAmount(total);
     }
 }

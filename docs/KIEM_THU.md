@@ -1,5 +1,7 @@
 # Kết quả và cách kiểm thử Lab 02
 
+Đây là kết quả lịch sử Lab 02. Kết quả hiện tại và kiểm thử liên service nằm ở [LAB03.md](LAB03.md); dùng collection Lab03 cho hợp đồng DTO mới.
+
 Đã chạy `mvnw.cmd verify` với JDK 26, đích Java 21, Spring Boot 4.1.1: **BUILD SUCCESS**, Product Service 3 test và Order Service 4 test, không lỗi, không bỏ qua. Kết quả bao gồm hai context-load test và năm luồng kiểm thử API gồm nhiều yêu cầu HTTP.
 
 Các test API dùng Spring Boot + MockMvc + repository JPA thật với H2 trong bộ nhớ. Ngoài ra, hai JAR đã được khởi động tạm ở localhost 18081/18082 với H2 bên ngoài JAR, chạy tuần tự **52 request HTTP và 53 assertion** theo đúng collection và đạt toàn bộ. Hai server tạm đã được dừng sau kiểm tra. Đây là kiểm thử tích hợp controller/service/database tạm; không phải xác nhận kết nối MySQL/SQL Server trên máy người chạy. Driver MySQL và SQL Server được đóng gói cho ứng dụng thật, H2 chỉ có scope test.

@@ -1,5 +1,7 @@
 # Thiết kế database
 
+Lab 03 tiếp tục dùng schema này. API hiện dùng DTO; tên và giá sản phẩm ở mọi đường ghi dữ liệu đơn/giỏ được lấy qua ProductClient. Giá sản phẩm tạo/sửa qua API phải lớn hơn 0. Các ghi chú phạm vi Lab 02 dưới đây được giữ để đối chiếu lịch sử.
+
 Hai service sở hữu dữ liệu riêng. Không tạo khóa ngoại, JOIN hoặc entity JPA xuyên database. Mã sản phẩm trong Order Service chỉ là tham chiếu nghiệp vụ và bản chụp tên/giá ở thời điểm nhập đơn.
 
 ```mermaid

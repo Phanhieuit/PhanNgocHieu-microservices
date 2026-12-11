@@ -45,7 +45,7 @@ class ProductApiTests {
         mvc.perform(get("/api/product-images/{id}",img)).andExpect(status().isOk());
         mvc.perform(get("/api/product-images").param("productId",""+id)).andExpect(jsonPath("$",hasSize(1)));
         mvc.perform(put("/api/product-images/{id}",img).contentType("application/json")
-            .content(j("{'imageUrl':'/new.png','isPrimary':false}"))).andExpect(status().isOk());
+            .content(j("{'productId':"+id+",'imageUrl':'/new.png','isPrimary':false}"))).andExpect(status().isOk());
         mvc.perform(delete("/api/product-images/{id}",img)).andExpect(status().isOk());
         mvc.perform(get("/api/product-images/{id}",img)).andExpect(status().isNotFound());
         create("product-images","{'productId':%d,'imageUrl':'/cascade.png'}".formatted(id));
@@ -56,9 +56,22 @@ class ProductApiTests {
         mvc.perform(delete("/api/categories/{id}",c)).andExpect(status().isOk());
     }
 
+    @Test void corsAllowsReactAndRejectsUnknownOrigins() throws Exception {
+        mvc.perform(options("/api/products").header("Origin","http://localhost:5173").header("Access-Control-Request-Method","POST"))
+            .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"));
+        mvc.perform(options("/api/products").header("Origin","https://unknown.example").header("Access-Control-Request-Method","POST"))
+            .andExpect(status().isForbidden()).andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+    @Test void requestAndResponseDoNotExposeEntityGraph() throws Exception {
+        long p=create("products","{'name':'DTO product','price':10,'quantity':1}");
+        mvc.perform(get("/api/products/{id}",p)).andExpect(jsonPath("$.images").isArray()).andExpect(jsonPath("$.categoryId").doesNotExist());
+        mvc.perform(post("/api/products").contentType("application/json").content(j("{'name':'Free item','price':0}")))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.price").exists()).andExpect(jsonPath("$.path").value("/api/products"));
+        mvc.perform(delete("/api/products/{id}",p)).andExpect(status().isOk());
+    }
     @Test void invalidInputAndMissingRecords() throws Exception {
         mvc.perform(post("/api/products").contentType("application/json").content(j("{'name':' ','price':-1}")))
-            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.details.name").exists());
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.name").exists());
         mvc.perform(post("/api/products").contentType("application/json").content(j("{'name':'Mouse','price':1,'images':[{'imageUrl':''}]}")))
             .andExpect(status().isBadRequest());
         mvc.perform(post("/api/products").contentType("application/json").content(j("{'name':'Mouse','price':1,'categoryId':999999}")))

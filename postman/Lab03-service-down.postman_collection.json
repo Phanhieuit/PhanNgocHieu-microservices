@@ -1,0 +1,49 @@
+{
+  "info": {
+    "name": "Lab 03 - Manual dependency unavailable",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Start Order Service, stop Product Service, then run this collection. Restart Product Service afterward."
+  },
+  "variable": [
+    {
+      "key": "productBase",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "orderBase",
+      "value": "http://localhost:8082"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.info.requestName === \"Create category\") pm.collectionVariables.set(\"runId\", Date.now().toString());"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Product Service stopped returns 503",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{orderBase}}/api/orders/product/1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

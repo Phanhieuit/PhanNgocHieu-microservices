@@ -6,6 +6,7 @@ import com.example.orderservice.exception.ResourceNotFoundException;
 import com.example.orderservice.repository.CartItemRepository;
 import com.example.orderservice.repository.CartRepository;
 import org.springframework.stereotype.Service;
+import com.example.orderservice.client.ProductClient;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -13,11 +14,13 @@ import java.util.Objects;
 
 @Service
 public class CartItemService {
+    private final ProductClient productClient;
 
     private final CartItemRepository cartItemRepository;
     private final CartRepository cartRepository;
 
-    public CartItemService(CartItemRepository cartItemRepository, CartRepository cartRepository) {
+    public CartItemService(CartItemRepository cartItemRepository, CartRepository cartRepository,ProductClient productClient) {
+        this.productClient=productClient;
         this.cartItemRepository = cartItemRepository;
         this.cartRepository = cartRepository;
     }
@@ -37,6 +40,8 @@ public class CartItemService {
     @Transactional
     public CartItem create(CartItem item) {
         Cart cart = resolveCart(item);
+        var product=productClient.getById(item.getProductId());
+        item.setProductName(product.name()); item.setUnitPrice(product.price());
         item.setId(null);
         item.setCart(cart);
         return cartItemRepository.save(item);
@@ -46,9 +51,10 @@ public class CartItemService {
     public CartItem update(Long id, CartItem payload) {
         CartItem existing = getById(id);
         existing.setProductId(payload.getProductId());
-        existing.setProductName(payload.getProductName());
+        var product=productClient.getById(payload.getProductId());
+        existing.setProductName(product.name());
         existing.setQuantity(payload.getQuantity());
-        existing.setUnitPrice(payload.getUnitPrice());
+        existing.setUnitPrice(product.price());
 
         Long requestedCartId = extractCartId(payload);
         if (requestedCartId != null && (existing.getCart() == null || !Objects.equals(existing.getCart().getId(), requestedCartId))) {

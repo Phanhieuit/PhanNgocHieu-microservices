@@ -1,0 +1,10 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { resources } from './resources.js';
+import { dateTime, ErrorBox, Icon, Loading, money, Status } from '../../components/ui.jsx';
+export default function Dashboard() {
+  const [data, setData] = useState(null), [failed, setFailed] = useState([]);
+  useEffect(() => { const keys = Object.keys(resources); Promise.allSettled(keys.map(k => resources[k].service.getAll())).then(results => { const output = {}, errors = []; results.forEach((r, i) => { if (r.status === 'fulfilled') output[keys[i]] = r.value; else errors.push(resources[keys[i]].title); }); setData(output); setFailed(errors); }); }, []);
+  if (!data) return <Loading />;
+  return <><div className="page-heading"><span className="eyebrow">DESK SUPPLY / TỔNG QUAN</span><h1>Chào một ngày mới.</h1><p>Mọi thông tin cửa hàng, trong một không gian.</p></div>{failed.length > 0 && <ErrorBox message={`Chưa tải được: ${failed.join(', ')}. Kiểm tra các dịch vụ rồi tải lại trang.`} />}<div className="stats-grid">{['products', 'orders', 'categories', 'brands'].map(k => <Link key={k} to={`/admin/${k}`} className="stat-card"><span>{resources[k].title}<Icon name="box" /></span><strong>{data[k]?.length ?? '—'}</strong><small>Xem và quản lý ↗</small></Link>)}</div><section className="panel"><div className="panel-heading"><h2>Đơn hàng gần đây</h2><Link to="/admin/orders">Xem tất cả →</Link></div>{!data.orders ? <p>Chưa kết nối được dịch vụ đơn hàng.</p> : !data.orders.length ? <p className="subtle">Chưa có đơn hàng. Đơn đặt tại cửa hàng sẽ xuất hiện ở đây.</p> : <div className="table-scroll"><table><thead><tr><th>Đơn hàng</th><th>Khách hàng</th><th>Ngày tạo</th><th>Trạng thái</th><th>Tổng tiền</th></tr></thead><tbody>{[...data.orders].sort((a, b) => b.id - a.id).slice(0, 6).map(o => <tr key={o.id}><td><Link to={`/orders/${o.id}`}>#{o.id}</Link></td><td>{o.customerName}</td><td>{dateTime(o.createdAt)}</td><td><Status value={o.status} /></td><td>{money(o.totalAmount)}</td></tr>)}</tbody></table></div>}</section></>;
+}

@@ -1,49 +1,20 @@
 package com.example.productservice.controller;
 
-import com.example.productservice.entity.Category;
+
+import com.example.productservice.dto.*;
 import com.example.productservice.service.CategoryService;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
-import java.util.Map;
-
-@CrossOrigin(origins = "*")
+import java.util.*;
 @RestController
 @RequestMapping("/api/categories")
 public class CategoryController {
-
     private final CategoryService service;
-
-    public CategoryController(CategoryService service) {
-        this.service = service;
-    }
-
-    @GetMapping
-    public List<Category> getAll() {
-        return service.getAll();
-    }
-
-    @GetMapping("/{id}")
-    public ResponseEntity<Category> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(service.getById(id));
-    }
-
-    @PostMapping
-    public ResponseEntity<Category> create(@Valid @RequestBody Category category) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(category));
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<Category> update(@PathVariable Long id, @Valid @RequestBody Category category) {
-        return ResponseEntity.ok(service.update(id, category));
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> delete(@PathVariable Long id) {
-        service.delete(id);
-        return ResponseEntity.ok(Map.of("message", "Đã xóa danh mục thành công", "id", id));
-    }
+    public CategoryController(CategoryService service) { this.service=service; }
+    @GetMapping public List<LookupResponse> getAll() { return service.getAll().stream().map(ProductMapper::response).toList(); }
+    @GetMapping("/{id}") public LookupResponse getById(@PathVariable Long id) { return ProductMapper.response(service.getById(id)); }
+    @PostMapping public ResponseEntity<LookupResponse> create(@Valid @RequestBody LookupRequest request) { return ResponseEntity.status(HttpStatus.CREATED).body(ProductMapper.response(service.create(ProductMapper.category(request)))); }
+    @PutMapping("/{id}") public LookupResponse update(@PathVariable Long id,@Valid @RequestBody LookupRequest request) { return ProductMapper.response(service.update(id,ProductMapper.category(request))); }
+    @DeleteMapping("/{id}") public Map<String,Object> delete(@PathVariable Long id) { service.delete(id); return Map.of("message","Đã xóa thành công","id",id); }
 }
