@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 02 - Quản trị dữ liệu</title>
+<style>body{font:16px/1.5 system-ui;margin:32px auto;padding:0 20px;max-width:1100px;background:#f4f6fa;color:#17243c}a{color:#155fc2}section{background:white;padding:24px;border-radius:12px;margin:20px 0}input,select,button,textarea{font:inherit;padding:9px;margin:5px;border:1px solid #becbde;border-radius:6px}button{cursor:pointer;background:#155fc2;color:white}textarea{box-sizing:border-box;width:100%;font:14px/1.5 monospace;min-height:230px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:550px;overflow:auto;background:#101d32;color:#e9f3ff;padding:20px;border-radius:8px}.row{display:flex;flex-wrap:wrap}#message{font-weight:600}</style>
+<a href="/">← Lab 02</a><h1>Quản trị dữ liệu</h1>
+<p>Thực hành CRUD cho 8 bảng. Chọn bảng, chỉnh JSON rồi gửi yêu cầu. Hai service cần chạy ở cổng 8081 và 8082.</p>
+<section><label>Bảng <select id="resource"></select></label><label>ID <input id="recordId" type="number" min="1" placeholder="ID cần xem/sửa/xóa"></label>
+<div class="row"><button id="list">Danh sách</button><button id="one">Xem theo ID</button><button id="add">Thêm mới</button><button id="save">Cập nhật</button><button id="remove">Xóa</button></div>
+<label for="payload">Dữ liệu JSON (PUT thay thế toàn bộ các trường, kể cả danh sách con)</label><textarea id="payload" spellcheck="false"></textarea>
+<p id="message" role="status"></p><pre id="result">Chọn một thao tác để bắt đầu.</pre></section>
+<script>
+const examples={categories:{name:'Phụ kiện',description:'Phụ kiện máy tính'},brands:{name:'Logitech',description:'Thiết bị ngoại vi'},products:{name:'Chuột không dây',price:150000,quantity:30,description:'Chuột văn phòng',categoryId:1,brandId:1,images:[]},'product-images':{productId:1,imageUrl:'/images/mouse.png',isPrimary:true},carts:{customerId:1,customerName:'Khách hàng mẫu',items:[]},'cart-items':{cartId:1,productId:1,productName:'Chuột không dây',quantity:2,unitPrice:150000},orders:{customerName:'Khách hàng mẫu',customerPhone:'0900000000',shippingAddress:'TP. Hồ Chí Minh',status:'PENDING',items:[{productId:1,productName:'Chuột không dây',quantity:2,unitPrice:150000}]},'order-items':{orderId:1,productId:1,productName:'Chuột không dây',quantity:2,unitPrice:150000}};
+const resource=document.querySelector('#resource'),payload=document.querySelector('#payload'),recordId=document.querySelector('#recordId');
+Object.keys(examples).forEach(k=>resource.add(new Option(k,k)));
+function reset(){payload.value=JSON.stringify(examples[resource.value],null,2);recordId.value='';}
+resource.onchange=reset;reset();
+async function request(method,withId=false){
+ const name=resource.value,port=Object.keys(examples).indexOf(name)<4?8081:8082;
+ const msg=document.querySelector('#message');
+ try{
+  if(withId&&(!Number.isInteger(Number(recordId.value))||Number(recordId.value)<1))throw Error('Nhập ID nguyên dương.');
+  const options={method};
+  if(method==='POST'||method==='PUT'){const data=JSON.parse(payload.value);options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(data);}
+  if(method==='DELETE'&&!confirm('Xóa bản ghi này? Các chi tiết thuộc bản ghi cũng sẽ bị xóa.'))return;
+  msg.textContent='Đang gửi...';const response=await fetch(`http://localhost:${port}/api/${name}${withId?'/'+recordId.value:''}`,options);
+  const text=await response.text();let data;try{data=JSON.parse(text);}catch{data=text;}
+  document.querySelector('#result').textContent=typeof data==='string'?data:JSON.stringify(data,null,2);
+  msg.textContent=`HTTP ${response.status} - ${response.ok?'Thành công':'Yêu cầu thất bại'}`;
+  if(response.ok&&method==='POST'&&data.id)recordId.value=data.id;
+ }catch(e){msg.textContent='Lỗi: '+e.message;}
+}
+document.querySelector('#list').onclick=()=>request('GET');document.querySelector('#one').onclick=()=>request('GET',true);document.querySelector('#add').onclick=()=>request('POST');document.querySelector('#save').onclick=()=>request('PUT',true);document.querySelector('#remove').onclick=()=>request('DELETE',true);
+</script></html>
