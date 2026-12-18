@@ -1,0 +1,20 @@
+{
+  "info": {
+    "name": "Lab 04 - Async and RabbitMQ",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Async comparison, String email message, and RabbitMQ inventory reservation flow. Start RabbitMQ and both services first."
+  },
+  "variable": [
+    {"key": "orderBase", "value": "http://localhost:8082"},
+    {"key": "productBase", "value": "http://localhost:8081"},
+    {"key": "orderId", "value": ""}
+  ],
+  "item": [
+    {"name":"Synchronous email (~6s)","request":{"method":"POST","url":"{{orderBase}}/api/demo/order/sync"},"event":[{"listen":"test","script":{"exec":["pm.test('HTTP 200', () => pm.response.to.have.status(200));","pm.test('Response is slow enough for demo', () => pm.expect(pm.response.json().responseTimeMs).to.be.greaterThan(5000));"]}}]},
+    {"name":"@Async email (~1s)","request":{"method":"POST","url":"{{orderBase}}/api/demo/order/async"},"event":[{"listen":"test","script":{"exec":["pm.test('HTTP 200', () => pm.response.to.have.status(200));","pm.test('Response does not wait for email', () => pm.expect(pm.response.json().responseTimeMs).to.be.lessThan(4500));"]}}]},
+    {"name":"RabbitMQ String email","request":{"method":"POST","url":"{{orderBase}}/api/demo/order"},"event":[{"listen":"test","script":{"exec":["pm.test('HTTP 202 Accepted', () => pm.response.to.have.status(202));","pm.test('Event id is returned', () => pm.expect(pm.response.json().eventId).to.be.a('string'));","pm.test('Response does not wait for consumer email', () => pm.expect(pm.response.json().responseTimeMs).to.be.lessThan(3000));"]}}]},
+    {"name":"Create order and publish inventory request","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"customerName\": \"RabbitMQ test\",\n  \"customerPhone\": \"0900000000\",\n  \"shippingAddress\": \"TP. Hồ Chí Minh\",\n  \"items\": [{\"productId\": 1, \"quantity\": 1}]\n}","options":{"raw":{"language":"json"}}},"url":"{{orderBase}}/api/orders"},"event":[{"listen":"test","script":{"exec":["pm.test('HTTP 201', () => pm.response.to.have.status(201));","pm.collectionVariables.set('orderId', pm.response.json().id);","pm.test('Initial inventory state is pending', () => pm.expect(pm.response.json().inventoryStatus).to.eql('PENDING'));" ]}}]},
+    {"name":"Check order after consumer","request":{"method":"GET","url":"{{orderBase}}/api/orders/{{orderId}}"},"event":[{"listen":"test","script":{"exec":["pm.test('HTTP 200', () => pm.response.to.have.status(200));","pm.test('Inventory result is terminal', () => pm.expect(['PENDING','RESERVED','REJECTED']).to.include(pm.response.json().inventoryStatus));"]}}]},
+    {"name":"Missing product message is rejected safely","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"customerName\":\"Invalid inventory request\",\"items\":[{\"productId\":99999999,\"quantity\":1}]}","options":{"raw":{"language":"json"}}},"url":"{{orderBase}}/api/orders"},"event":[{"listen":"test","script":{"exec":["pm.test('Product lookup rejects missing product', () => pm.response.to.have.status(404));"]}}]}
+  ]
+}

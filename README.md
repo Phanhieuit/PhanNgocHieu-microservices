@@ -160,7 +160,19 @@ docs/LAB03.md             Đối chiếu yêu cầu A-E, hợp đồng và kiể
 
 Frontend build: `cd frontend`, `npm run build`; bản tĩnh ở `frontend/dist/`. `npm run preview` mở bản build ở cổng 4173. Bản deploy tĩnh cần cấu hình SPA fallback về index.html cho các route React.
 
-## 8. GitHub
+## 8. Lab 04: @Async và RabbitMQ
+
+Lab 04 được triển khai trong cùng project. Xem [docs/LAB04.md](docs/LAB04.md). Tóm tắt cách chạy:
+
+1. Cài Erlang/OTP, RabbitMQ Server và bật Management Plugin trên Windows.
+2. Chạy `powershell -ExecutionPolicy Bypass -File .\scripts\Check-RabbitMQ.ps1`; cần có cổng 5672 và 15672.
+3. Thêm biến RabbitMQ trong hai `.env` theo `.env.example`, rồi khởi động lại hai service.
+4. Import `postman/Lab04.postman_collection.json`, hoặc gọi `POST http://localhost:8082/api/demo/order`.
+5. Theo dõi các queue `inventory.reservation.request`, `order.inventory.result`, `email.queue` và DLQ tại http://localhost:15672.
+
+Order Service dùng outbox để giữ message sau khi lưu đơn. Product Service nhận JSON, kiểm tra tồn kho bằng transaction, chống trừ lặp và trả `RESERVED`/`REJECTED`. Khi chưa cài RabbitMQ, đặt `RABBIT_ENABLED=false` và `RABBIT_CONSUMER_ENABLED=false` để chạy riêng Lab 03; luồng RabbitMQ thật sẽ không hoạt động.
+
+## 9. GitHub
 
 Repository đang dùng: https://github.com/Phanhieuit/PhanNgocHieu-microservices.git. `.env`, `target/`, `node_modules/` và `dist/` bị bỏ qua; `.env.example` và package-lock được lưu. Sau khi kiểm tra thay đổi, cập nhật GitHub bằng:
 

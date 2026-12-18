@@ -41,6 +41,18 @@ public class Order {
     @Column(nullable = false, length = 30)
     private String status = "PENDING";
 
+    @Column(name = "inventory_status", length = 20)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String inventoryStatus = "PENDING";
+
+    @Column(name = "inventory_message", length = 500)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String inventoryMessage;
+
+    @Column(name = "inventory_event_id", length = 36)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String inventoryEventId;
+
     @DecimalMin(value = "0.0", inclusive = true, message = "Tổng tiền phải lớn hơn hoặc bằng 0")
     @Column(name = "total_amount", nullable = false, precision = 15, scale = 2)
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
@@ -118,6 +130,13 @@ public class Order {
     public void setStatus(String status) {
         this.status = status;
     }
+
+    public String getInventoryStatus() { return inventoryStatus; }
+    public void setInventoryStatus(String inventoryStatus) { this.inventoryStatus = inventoryStatus; }
+    public String getInventoryMessage() { return inventoryMessage; }
+    public void setInventoryMessage(String inventoryMessage) { this.inventoryMessage = inventoryMessage; }
+    public String getInventoryEventId() { return inventoryEventId; }
+    public void setInventoryEventId(String inventoryEventId) { this.inventoryEventId = inventoryEventId; }
 
     public BigDecimal getTotalAmount() {
         return totalAmount;

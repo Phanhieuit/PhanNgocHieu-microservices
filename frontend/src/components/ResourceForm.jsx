@@ -5,7 +5,7 @@ function initial(fields, row) {
   return Object.fromEntries(fields.map(f => [f.key, f.type === 'items' ? (row?.items || []).map(i => ({ productId: i.productId, quantity: i.quantity })) : f.type === 'checkbox' ? !!row?.[f.key] : row?.[f.key] ?? (f.key === 'categoryId' ? row?.category?.id : f.key === 'brandId' ? row?.brand?.id : undefined) ?? (f.key === 'quantity' ? 1 : f.key === 'status' ? 'PENDING' : '')]));
 }
 export default function ResourceForm({ config, row, references, onClose, onSaved }) {
-  const fields = config.fields.filter(f => !f.editOnly || row), dialog = useRef(null);
+  const fields = config.fields.filter(f => (!f.editOnly || row) && (!f.createOnly || !row)), dialog = useRef(null);
   const [data, setData] = useState(() => initial(fields, row)), [busy, setBusy] = useState(false), [error, setError] = useState(''), [errors, setErrors] = useState({});
   const change = (key, value) => setData(old => ({ ...old, [key]: value }));
   useEffect(() => { const el = dialog.current; el.showModal(); return () => { if (el.open) el.close(); }; }, []);

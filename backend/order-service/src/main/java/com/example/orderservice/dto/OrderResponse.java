@@ -7,5 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public record OrderResponse(
-    Long id, String customerName, String customerPhone, String shippingAddress, String status, BigDecimal totalAmount, LocalDateTime createdAt, List<OrderItemResponse> items
+    Long id, String customerName, String customerPhone, String shippingAddress, String status,
+    String inventoryStatus, String inventoryMessage, BigDecimal totalAmount, LocalDateTime createdAt,
+    List<OrderItemResponse> items
 ) {}
